@@ -383,12 +383,15 @@ if(x.bomb)b+=`<circle cx="72" cy="72" r="25" fill="${x.bomb<4?'#ff1f3d':'#1b1030
 if(x.cub)b+='<circle cx="50" cy="50" r="47" fill="#cdf4ff33" stroke="#fff" stroke-width="4"/><circle cx="76" cy="76" r="20" fill="#fff"/><image href="'+HEAD+'" x="50" y="49" width="52" height="52"/>';
 return x.sp?svg(b).replace('<svg ','<svg class="sp" '):svg(b)}
 let snd={m:1,s:1,v:1},mt=null,step=0,next=0;try{Object.assign(snd,JSON.parse(localStorage.lpSnd||'{}'))}catch(e){}
-function tone(f,at,d,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(vol,at+.02);g.gain.exponentialRampToValueAtTime(.0001,at+d);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+d)}
+let inMus=false,buses=null;const level=k=>snd[k]==null?1:Math.max(0,Math.min(1,+snd[k]));
+function bus(){if(!buses||buses.ac!==ac){buses={ac,m:ac.createGain(),s:ac.createGain()};buses.m.connect(ac.destination);buses.s.connect(ac.destination)}buses.m.gain.value=level('mv');buses.s.gain.value=level('sv');return inMus?buses.m:buses.s}
+function setVol(k,v){snd[k]=v/100;try{localStorage.lpSnd=JSON.stringify(snd)}catch(e){}if(buses)bus()}
+function tone(f,at,d,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(vol,at+.02);g.gain.exponentialRampToValueAtTime(.0001,at+d);o.connect(g).connect(bus());o.start(at);o.stop(at+d)}
 function beep(f,d=.12){if(!snd.s)return;try{ac=ac||new AudioContext();ac.resume();const t=ac.currentTime;tone(f,t,d,.09,'triangle');tone(f*2,t+.02,d*.8,.03,'sine')}catch(e){}}
 let nbuf=null;
 function noise(at,d,v,f,f2,type='bandpass'){if(!nbuf){nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const x=nbuf.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1}
-const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;q.type=type;q.frequency.setValueAtTime(f,at);if(f2)q.frequency.exponentialRampToValueAtTime(f2,at+d);g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.0001,at+d);s.connect(q).connect(g).connect(ac.destination);s.start(at);s.stop(at+d)}
-function slide(f,f2,at,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f2,at+d);g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.0001,at+d);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+d)}
+const s=ac.createBufferSource(),q=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nbuf;q.type=type;q.frequency.setValueAtTime(f,at);if(f2)q.frequency.exponentialRampToValueAtTime(f2,at+d);g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.0001,at+d);s.connect(q).connect(g).connect(bus());s.start(at);s.stop(at+d)}
+function slide(f,f2,at,d,v,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,at);o.frequency.exponentialRampToValueAtTime(f2,at+d);g.gain.setValueAtTime(v,at);g.gain.exponentialRampToValueAtTime(.0001,at+d);o.connect(g).connect(bus());o.start(at);o.stop(at+d)}
 const PENTA=[523,587,659,784,880,1047,1175,1319,1568,1760];
 function sfx(n,k=1){if(!snd.s)return;try{ac=ac||new AudioContext();ac.resume();const t=ac.currentTime;
 if(n=='swap')noise(t,.12,.12,600,2600);
@@ -420,7 +423,8 @@ const TRACKS=[
 [[M(3),M(-4),M(5),M(-2)],.25,'triangle',[0,1,2,2,1,0,1,2],1],
 [[M(-2),M(3),M(5),M(-4)],.27,'square',[2,0,1,2,0,1,2,1],2]];
 let trk=0;
-function tick(){while(next<ac.currentTime+.3){const fight=boss&&document.getElementById('g'),[CH,sp,w,pat,dr]=TRACKS[fight?9:trk],ch=CH[(step/8|0)%4],k=step%8,vol=w=='square'||w=='sawtooth'?.009:.022;
+function tick(){inMus=true;try{tickM()}finally{inMus=false}}
+function tickM(){while(next<ac.currentTime+.3){const fight=boss&&document.getElementById('g'),[CH,sp,w,pat,dr]=TRACKS[fight?9:trk],ch=CH[(step/8|0)%4],k=step%8,vol=w=='square'||w=='sawtooth'?.009:.022;
 if(!k){ch.forEach(f=>tone(f,next,sp*8,.016,'sine'));tone(ch[0]/2,next,1,.05,'triangle')}
 if(k==4)tone(ch[0]/2,next,.7,.04,'triangle');
 tone(ch[pat[k]]*((step/32|0)%2&&k%3==0?4:2),next,sp*1.2,vol,w);
@@ -431,7 +435,7 @@ next+=sp;step++}}
 function music(){clearInterval(mt);mt=null;if(!snd.m||document.hidden)return;try{ac=ac||new AudioContext();ac.resume();next=ac.currentTime+.05;mt=setInterval(tick,90)}catch(e){}}
 function toggle(k){snd[k]^=1;try{localStorage.lpSnd=JSON.stringify(snd)}catch(e){}if(k=='m')music();document.querySelectorAll('[data-s]').forEach(b=>{b.style.opacity=snd[b.dataset.s]?1:.4;b.setAttribute('aria-pressed',!!snd[b.dataset.s])})}
 let paused=false;
-const opts=()=>`<div id="sound">${[['m','🎵','Musique'],['s','🔊','Sons'],['v','📳','Vibrations']].map(([k,i,n])=>`<button data-s="${k}" aria-pressed="${!!snd[k]}" aria-label="${n}" style="opacity:${snd[k]?1:.4}" onclick="toggle('${k}')">${i} ${n}</button>`).join('')}</div>`;
+const opts=()=>`<div id="sound">${[['m','🎵','Musique'],['s','🔊','Sons'],['v','📳','Vibrations']].map(([k,i,n])=>`<button data-s="${k}" aria-pressed="${!!snd[k]}" aria-label="${n}" style="opacity:${snd[k]?1:.4}" onclick="toggle('${k}')">${i} ${n}</button>`).join('')}</div>`+[['mv','Volume musique','Music volume'],['sv','Volume sons','Sound volume']].map(([k,f,e])=>`<label class="vol"><span>${LANG=='en'?e:f}</span><input type="range" min="0" max="100" value="${Math.round(level(k)*100)}" oninput="setVol('${k}',+this.value)"></label>`).join('');
 function sheet(html){let d=document.getElementById('tip');if(!d){d=document.createElement('div');d.id='tip';app.appendChild(d)}d.innerHTML=`<div>${html}</div>`}
 const close=()=>{paused=false;last=Date.now();document.getElementById('tip')?.remove()};
 function pause(){paused=true;sheet(`<img class="guide" src="${MA[4]}" alt=""><h1>Pause</h1>${opts()}<button onclick="close_()">▶ Reprendre</button><button onclick="start('${mode}')">↻ Recommencer</button><p><small>Recommencer après un coup coûte une vie.</small></p>${LANG=='en'?'<button onclick="ask()">Quit</button>':`<button class="art" onclick="ask()" aria-label="Quitter"><img src="${BTN[2]}" alt=""></button>`}`)}
@@ -1142,12 +1146,13 @@ if(document.getElementById('tiles'))home();
 // À chaque mise à jour : ajouter une ligne EN TÊTE de VERS, reporter le numéro dans version.json et changer le nom du cache dans sw.js.
 (()=>{
 const VERS=[
+['1.0.2','01/01/2027',['Boutons « Partager » et « Installer » sur l’accueil.','Volume de la musique et des sons réglable dans les Options.','Bouton « Donner mon avis » dans les Options.'],['Share and Install buttons on the home screen.','Music and sound volume sliders in Options.','Send feedback button in Options.']],
 ['1.0.1','01/01/2027',['Le numéro de version et les nouveautés s’affichent dans le jeu.','Un message te prévient quand une mise à jour est disponible.'],['Version number and what’s new are now shown in the game.','A message tells you when an update is available.']],
 ['1.0','01/01/2027',['Première version en ligne de Lynx Prisma.'],['First online release of Lynx Prisma.']]];
 const [V,D]=VERS[0],T=(f,e)=>LANG=='en'?e:f;
 const css=document.createElement('style');css.textContent=`
 #ver{display:table;margin:1px auto 0;padding:1px 10px;background:#030714aa;border-radius:10px;font-size:11px;line-height:15px;font-weight:600;color:#cfe0ff;cursor:pointer}
-body.hm img.hero{height:13vh}
+body.hm img.hero{height:11.5vh}
 #news,#maj{position:fixed;z-index:80}
 #news{inset:0;background:#030714e6;display:flex;align-items:center;justify-content:center;padding:16px}
 #news>div{background:#0d1a4f;border:3px solid #ffd76a;border-radius:22px;padding:16px;max-width:360px;width:100%;max-height:85vh;overflow:auto;text-align:center}
@@ -1171,5 +1176,46 @@ window.VERSION={v:V,d:D,news,check};
 // les joueurs déjà présents voient les nouveautés une fois ; les nouveaux non
 if(X.ver!==V){if(X.ver||+localStorage.lpLv>1||Object.keys(X.tv||{}).length)news(false);else{X.ver=V;save()}}
 if(document.getElementById('tiles'))home();check();
+})();
+</script><script>
+// ==== 1.0.2 : partager, installer, donner son avis ====
+(()=>{
+// adresse pour « Donner mon avis » : le bouton reste caché tant qu’elle est vide
+const MAIL='trprojectlynx@gmail.com';
+const URL_='https://trprojectlynx.github.io/lynx-prisma/',T=(f,e)=>LANG=='en'?e:f;
+const css=document.createElement('style');css.textContent=`
+body.hm .art{margin-bottom:2px!important}
+#foot{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:2px}
+#foot #ver{margin:0}
+#foot .pill{display:block;padding:3px 9px;border-radius:12px;background:#0d1a4fee;border:1px solid #ffd76a;color:#fff;font-size:11.5px;font-weight:800;line-height:16px;cursor:pointer;white-space:nowrap}
+@media(max-width:350px){#foot{gap:3px}#foot .pill,#foot #ver{font-size:10px;padding-left:6px;padding-right:6px}}
+#sheet2{position:fixed;inset:0;z-index:80;background:#030714e6;display:flex;align-items:center;justify-content:center;padding:16px}
+#sheet2>div{background:#0d1a4f;border:3px solid #ffd76a;border-radius:22px;padding:16px;max-width:360px;width:100%;max-height:88vh;overflow:auto;text-align:center}
+#sheet2 li{text-align:left;margin:7px 0}#sheet2 input{width:100%;font-size:14px}
+.vol{display:flex;align-items:center;gap:8px;margin:8px 0;font-weight:700;text-align:left}.vol span{width:96px}.vol input{flex:1;accent-color:#ffd76a}`;
+document.head.appendChild(css);
+const pop=html=>{document.getElementById('sheet2')?.remove();const d=document.createElement('div');d.id='sheet2';d.setAttribute('role','dialog');d.innerHTML=`<div>${html}<button class="fermer">${T('Fermer','Close')}</button></div>`;d.querySelector('.fermer').onclick=()=>d.remove();document.body.appendChild(d)};
+async function share(){const data={title:'Lynx Prisma',text:T('Viens jouer à Lynx Prisma !','Come and play Lynx Prisma!'),url:URL_};
+if(navigator.share){try{await navigator.share(data)}catch(e){if(e.name!='AbortError')copy()}}else copy()}
+function copy(){const fail=()=>pop(`<h2>${T('Partager','Share')}</h2><p>${T('Copie ce lien :','Copy this link:')}</p><input readonly value="${URL_}" onfocus="this.select()">`);
+navigator.clipboard?navigator.clipboard.writeText(URL_).then(()=>pop(`<h2>${T('Lien copié !','Link copied!')}</h2><p>${URL_}</p>`),fail):fail()}
+let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e});
+addEventListener('appinstalled',()=>{ask=null;document.getElementById('inst')?.remove();document.getElementById('sheet2')?.remove()});
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function install(){if(ask){ask.prompt();ask=null;return}
+const u=navigator.userAgent,ios=/iPad|iPhone|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+const steps=ios?[T('Ouvre le jeu dans Safari.','Open the game in Safari.'),T('Touche le bouton Partager (il peut être dans le menu ⋯).','Tap the Share button (it may be inside the ⋯ menu).'),T('Choisis « Sur l’écran d’accueil », puis « Ajouter ».','Choose “Add to Home Screen”, then “Add”.')]
+:/SamsungBrowser/.test(u)?[T('Touche le menu ☰.','Tap the ☰ menu.'),T('« Ajouter la page à », puis « Écran d’accueil ».','“Add page to”, then “Home screen”.')]
+:/Android/.test(u)?[T('Ouvre le jeu dans Chrome.','Open the game in Chrome.'),T('Touche le menu ⋮.','Tap the ⋮ menu.'),T('« Installer l’application » ou « Ajouter à l’écran d’accueil ».','“Install app” or “Add to Home screen”.')]
+:[T('Chrome ou Edge : icône d’installation dans la barre d’adresse.','Chrome or Edge: install icon in the address bar.'),T('Safari sur Mac : Fichier, puis « Ajouter au Dock ».','Safari on Mac: File, then “Add to Dock”.')];
+pop(`<h2>${T('Installer le jeu','Install the game')}</h2><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol><p><small>${T('Ta progression reste sur l’appareil. Pour la transférer : Options, « Copier mon code de sauvegarde ».','Progress stays on the device. To move it: Options, save code.')}</small></p>`)}
+const avis=()=>location.href=`mailto:${MAIL}?subject=${encodeURIComponent('Mon avis sur Lynx Prisma '+VERSION.v)}&body=${encodeURIComponent(T('Ce que j’aime :\n\nCe qui me gêne :\n\nMon téléphone :\n','What I like:\n\nWhat bothers me:\n\nMy phone:\n'))}`;
+const pill=(id,txt,f)=>{const b=document.createElement('div');b.id=id;b.className='pill';b.setAttribute('role','button');b.tabIndex=0;b.textContent=txt;b.onclick=f;return b};
+const home3=home;home=function(){home3();const v=document.getElementById('ver');if(!v||document.getElementById('foot'))return;const row=document.createElement('div');row.id='foot';v.before(row);row.append(pill('shr','📤 '+T('Partager','Share'),share),v);if(!installed())row.append(pill('inst','📲 '+T('Installer','Install'),install))};
+const set0=settings;settings=function(){set0();const back=app.querySelector('button[onclick="home()"]');if(!back)return;
+const add=(txt,f)=>{const b=document.createElement('button');b.textContent=txt;b.onclick=f;back.before(b)};
+add('📤 '+T('Partager le jeu','Share the game'),share);if(!installed())add('📲 '+T('Installer le jeu','Install the game'),install);if(MAIL)add('💬 '+T('Donner mon avis','Send feedback'),avis)};
+window.V7={share,install};
+if(document.getElementById('tiles'))home();
 })();
 </script></body></html>
