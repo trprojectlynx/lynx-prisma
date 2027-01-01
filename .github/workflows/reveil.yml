@@ -1,0 +1,14 @@
+name: Anti-pause du classement
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    steps:
+      - run: >
+          curl -fsS -X POST https://llrjoljysjuohhgfyreq.supabase.co/rest/v1/rpc/leaderboard
+          -H 'apikey: sb_publishable_XlaUxsfVkgr5SuHo5RpJ_A_ma9jjhwH'
+          -H 'Content-Type: application/json' -d '{}' -o /dev/null

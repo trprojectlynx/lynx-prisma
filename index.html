@@ -1147,7 +1147,8 @@ if(document.getElementById('tiles'))home();
 // ==== Version et nouveautés ====
 // À chaque mise à jour : ajouter une ligne EN TÊTE de VERS, reporter le numéro dans version.json et changer le nom du cache dans sw.js.
 (()=>{
-const VERS=[['1.1.0','01/01/2027',['Nouveau : le Classement en ligne (bouton sur l’accueil).','Tu choisis un pseudo, et tu peux le retirer quand tu veux.'],['New: online leaderboard (button on the home screen).','Pick a nickname and remove it any time.']],
+const VERS=[['1.0.7','01/01/2027',['Sauvegarde en ligne : un code secret pour retrouver ta progression (dans les Options).','Classement de la semaine, remis à zéro chaque lundi.'],['Online save: a secret code to get your progress back (in Options).','Weekly leaderboard, reset every Monday.']],
+['1.0.6','01/01/2027',['Nouveau : le Classement en ligne (bouton sur l’accueil).','Tu choisis un pseudo, et tu peux le retirer quand tu veux.'],['New: online leaderboard (button on the home screen).','Pick a nickname and remove it any time.']],
 ['1.0.5','01/01/2027',['Marteau, mélange et +5 coups à gagner dans les coffres et la roue.','Niveaux « Difficile » avec une récompense en plus.','Explosions plus spectaculaires.','La série de victoires offre au maximum 2 explosifs.'],['Win boosters from chests and the wheel.','Hard levels with an extra reward.','Bigger explosions.','Win streak now gives at most 2 boosters.']],
 ['1.0.4','01/01/2027',['TNT, fusées et hélices explosent dès qu’un alignement se fait à côté.','Niveaux plus difficiles.','Grand plateau sur ordinateur et tablette.','Forme des plateaux plus lisible et jeu plus fluide.'],['Boosters explode when a match happens next to them.','Harder levels.','Large board on computers and tablets.','Clearer board shapes and smoother play.']],
 ['1.0.3','01/01/2027',['Les logos des gemmes restent toujours visibles.','Les bonus ont un stock qui diminue ; ensuite ils s’achètent avec les pièces.'],['Gem logos now always stay visible.','Boosters have a stock that goes down, then cost coins.']],
@@ -1305,11 +1306,13 @@ const st=document.createElement('style');st.textContent=`
 #lbl li.me{background:#1b5fd1;border-color:#fff}
 #lbp{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:2px solid #ffd76a;background:#fff;color:#07122e;font:700 17px system-ui;text-align:center;user-select:text;-webkit-user-select:text}
 .lbn{background:#07122ed9;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.4}
+#lbt{display:flex;gap:8px}#lbt button{flex:1;margin:4px 0;padding:9px;opacity:.65}#lbt button.on{opacity:1;border:2px solid #ffd76a}
 #ev2{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;gap:6px}#ev2>button{min-width:0;width:100%;margin:0;padding-left:4px;padding-right:4px;font-size:12px;line-height:1.25}`;document.head.appendChild(st);
-let vue=0;
+let vue=0,onglet='semaine';
 async function board(msg){clearInterval(timer);id++;test=null;theme(0);const moi=id,n=++vue;let me=load();
-app.innerHTML=`<h1>${T('Classement','Leaderboard')}</h1><p id="lbm" class="lbn" hidden></p><div id="lbj"></div><ol id="lbl"><li><span>${T('Chargement…','Loading…')}</span></li></ol><div id="lbk"></div><button onclick="home()">${T('Retour','Back')}</button>`;
-const note=t=>{const e=document.getElementById('lbm');if(e){e.textContent=t||'';e.hidden=!t}};note(msg);
+app.innerHTML=`<h1>${T('Classement','Leaderboard')}</h1><p id="lbm" class="lbn" hidden></p><div id="lbj"></div><div id="lbt"><button data-o="semaine">${T('Cette semaine','This week')}</button><button data-o="tout">${T('Général','All time')}</button></div><ol id="lbl"><li><span>${T('Chargement…','Loading…')}</span></li></ol><div id="lbk"></div><button onclick="home()">${T('Retour','Back')}</button>`;
+for(const b of document.querySelectorAll('#lbt button')){b.className=b.dataset.o==onglet?'on':'';b.onclick=()=>{onglet=b.dataset.o;board()}}const sem=onglet=='semaine';
+ const note=t=>{const e=document.getElementById('lbm');if(e){e.textContent=t||'';e.hidden=!t}};note(msg);
 const j=document.getElementById('lbj'),k=document.getElementById('lbk');
 if(!me){j.innerHTML=`<p class="lbn">${T('Ton pseudo, ton niveau et tes étoiles seront visibles par tous les joueurs. Choisis un surnom, jamais ton vrai nom. Enfant ? Demande d’abord à un parent.','Your nickname, level and stars will be visible to all players. Use a nickname, never your real name. Under age? Ask a parent first.')}</p><input id="lbp" maxlength="16" autocomplete="off" placeholder="${T('Ton pseudo','Your nickname')}"><button id="lbg">${T('Rejoindre le classement','Join the leaderboard')}</button>`;
  document.getElementById('lbg').onclick=async function(){const p=document.getElementById('lbp').value.trim();if(p.length<3)return note(ERR().bad_name);this.disabled=true;const m={t:uuid(),p};
@@ -1317,14 +1320,50 @@ if(!me){j.innerHTML=`<p class="lbn">${T('Ton pseudo, ton niveau et tes étoiles 
 else{k.innerHTML=`<button id="lbx">${T('Retirer mon nom du classement','Remove me from the leaderboard')}</button>`;
  document.getElementById('lbx').onclick=async function(){if(!this.dataset.sur){this.dataset.sur=1;this.textContent=T('Toucher encore pour confirmer','Tap again to confirm');return}this.disabled=true;
   try{await rpc('remove_score',{p_token:me.t});keep(null);if(document.getElementById('lbj'))board(T('Ton nom a été retiré.','Your name was removed.'))}catch(e){this.disabled=false;note(T('Pas de connexion.','No connection.'))}}}
-try{if(me)await send(me);const rows=await rpc('leaderboard',{p_token:me?me.t:null});if(n!=vue||moi!=id)return;const ol=document.getElementById('lbl');if(!ol)return;ol.textContent='';
- for(const r of rows){const li=document.createElement('li');if(r.moi)li.className='me';const a=document.createElement('b'),b=document.createElement('span'),c=document.createElement('small');a.textContent=r.rang<4?['🥇','🥈','🥉'][r.rang-1]:r.rang;b.textContent=r.pseudo;c.textContent=`${T('Niv.','Lvl')} ${r.level} · ⭐ ${r.stars}`;li.append(a,b,c);ol.appendChild(li)}
- if(!rows.length)ol.innerHTML=`<li><span>${T('Personne pour l’instant : sois le premier !','Nobody yet: be the first!')}</span></li>`}
+try{if(me)await send(me);const rows=await rpc(sem?'leaderboard_week':'leaderboard',{p_token:me?me.t:null});if(n!=vue||moi!=id)return;const ol=document.getElementById('lbl');if(!ol)return;ol.textContent='';
+ for(const r of rows){const li=document.createElement('li');if(r.moi)li.className='me';const a=document.createElement('b'),b=document.createElement('span'),c=document.createElement('small');a.textContent=r.rang<4?['🥇','🥈','🥉'][r.rang-1]:r.rang;b.textContent=r.pseudo;c.textContent=sem?`+${r.level} ${T('niv.','lvl')} · ⭐ ${r.stars}`:`${T('Niv.','Lvl')} ${r.level} · ⭐ ${r.stars}`;li.append(a,b,c);ol.appendChild(li)}
+ if(!rows.length)ol.innerHTML=`<li><span>${sem?T('Gagne un niveau pour ouvrir la semaine !','Win a level to open the week!'):T('Personne pour l’instant : sois le premier !','Nobody yet: be the first!')}</span></li>`}
 catch(e){if(n!=vue||moi!=id)return;const ol=document.getElementById('lbl');if(ol)ol.innerHTML=`<li><span>${T('Classement indisponible sans connexion.','Leaderboard needs a connection.')}</span></li>`}}
-window.board=board;
+window.board=board;window.LBRPC=rpc;
 const home10=home;home=function(){const r=home10.apply(this,arguments);const e=document.getElementById('ev2');if(e&&!document.getElementById('lbb')){const b=document.createElement('button');b.id='lbb';b.className=e.querySelector('button')?.className||'';b.textContent='🥇 '+T('Classement','Ranking');b.onclick=()=>board();e.appendChild(b)}return r};
 const end10=end;end=function(win){const a=mode=='a'&&!test;const r=end10.apply(this,arguments);const me=load();if(win&&a&&me)send(me).catch(()=>{});return r};
 if(document.getElementById('tiles'))home();
+})();
+</script>
+<script>
+// ---- V11 : sauvegarde en ligne par code secret
+(()=>{const T=(fr,en)=>typeof LANG!='undefined'&&LANG=='en'?en:fr;
+const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const get=()=>{try{return localStorage.lpCloud||''}catch(e){return''}},put=v=>{try{v?localStorage.lpCloud=v:localStorage.removeItem('lpCloud')}catch(e){}};
+const neuf=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>A[b&31]).join('');
+const joli=c=>c.match(/.{1,4}/g).join('-');
+const paquet=()=>{const o={};for(const k of [...KEYS,'lpLB'])if(localStorage[k]!=null)o[k]=localStorage[k];return JSON.stringify(o)};
+const envoi=(code,force)=>LBRPC('save_game',{p_code:code,p_data:paquet(),p_level:Math.max(1,lv|0),p_force:!!force});
+const net=()=>T('Pas de connexion. Réessaie avec Internet.','No connection. Try again online.');
+const st=document.createElement('style');st.textContent=`#cd{font:800 22px ui-monospace,monospace;letter-spacing:1px;text-align:center;background:#fff;color:#07122e;border-radius:14px;padding:12px;border:2px solid #ffd76a;user-select:text;-webkit-user-select:text}
+#cr{width:100%;box-sizing:border-box;padding:12px;border-radius:14px;border:2px solid #ffd76a;background:#fff;color:#07122e;font:700 17px ui-monospace,monospace;text-align:center;text-transform:uppercase;user-select:text;-webkit-user-select:text}`;document.head.appendChild(st);
+function cloud(msg){clearInterval(timer);id++;test=null;theme(0);const code=get();
+app.innerHTML=`<h1>${T('Sauvegarde en ligne','Online save')}</h1><p id="cm" class="lbn" hidden></p>${code?`<p class="lbn">${T('Ton code secret. Note-le : il redonne ta progression sur un autre appareil. Ne le partage pas.','Your secret code. Write it down: it restores your progress on another device. Do not share it.')}</p><p id="cd">${joli(code)}</p><button id="cc">${T('Copier le code','Copy code')}</button><button id="cs">${T('Enregistrer maintenant','Save now')}</button>`:`<p class="lbn">${T('Ta progression et ton pseudo seront gardés en ligne, sans e-mail ni nom.','Your progress and nickname are kept online, with no e-mail or name.')}</p><button id="cn">${T('Créer mon code secret','Create my secret code')}</button>`}
+<p class="lbn">${T('Tu as déjà un code ? Écris-le ici. La progression de cet appareil sera remplacée.','Already have a code? Type it here. Progress on this device will be replaced.')}</p><input id="cr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX"><button id="cg">${T('Récupérer ma progression','Restore my progress')}</button>${code?`<button id="cx">${T('Supprimer ma sauvegarde en ligne','Delete my online save')}</button>`:''}<button onclick="settings()">${T('Retour','Back')}</button>`;
+const $=i=>document.getElementById(i),note=t=>{const e=$('cm');if(e){e.textContent=t||'';e.hidden=!t;if(t)e.scrollIntoView({block:'nearest'})}};note(msg);
+const on=(i,f)=>{const b=$(i);if(b)b.onclick=async()=>{b.disabled=true;try{await f(b)}catch(e){note(net())}b.disabled=false}};
+const verdict=r=>r=='ok'?T('Progression enregistrée en ligne.','Progress saved online.'):r=='older'?T('La sauvegarde en ligne est plus avancée : touche « Enregistrer » encore une fois pour la remplacer.','The online save is further ahead: tap Save again to replace it.'):T('Enregistrement impossible pour le moment.','Could not save right now.');
+on('cn',async()=>{save();const c=neuf(),r=await envoi(c);if(r=='ok'){put(c);cloud(verdict(r))}else note(verdict(r))});
+let force=false;on('cs',async()=>{save();const r=await envoi(code,force);force=r=='older';note(verdict(r))});
+on('cc',async()=>{try{await navigator.clipboard.writeText(joli(code));note(T('Code copié.','Code copied.'))}catch(e){note(T('Recopie le code à la main.','Copy the code by hand.'))}});
+let sur=false;on('cg',async b=>{const c=$('cr').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!=12)return note(T('Le code a 12 caractères.','The code has 12 characters.'));
+ if(!sur){sur=true;b.textContent=T('Toucher encore pour remplacer','Tap again to replace');return}
+ const d=await LBRPC('load_game',{p_code:c});if(!d)return note(T('Code introuvable.','Code not found.'));
+ const o=JSON.parse(d),t=document.createElement('textarea');t.id='code';t.hidden=true;t.value=btoa(unescape(encodeURIComponent(d)));document.getElementById('code')?.remove();document.body.appendChild(t);
+ try{if(o.lpLB){const m=JSON.parse(o.lpLB);if(m&&m.t&&m.p)localStorage.lpLB=JSON.stringify({t:String(m.t),p:String(m.p)})}}catch(e){}
+ restaure=true;put(c);doImport();t.remove()});
+let sx=false;on('cx',async b=>{if(!sx){sx=true;b.textContent=T('Toucher encore pour confirmer','Tap again to confirm');return}await LBRPC('delete_game',{p_code:code});put('');cloud(T('Sauvegarde en ligne supprimée.','Online save deleted.'))})}
+window.cloud=cloud;
+const set11=settings;settings=function(){const r=set11.apply(this,arguments);if(!document.getElementById('cloudb')){const b=document.createElement('button');b.id='cloudb';b.textContent='☁️ '+T('Sauvegarde en ligne','Online save');b.onclick=()=>cloud();const ref=[...app.querySelectorAll('button')].find(x=>/exportSave/.test(x.getAttribute('onclick')||''));ref?ref.before(b):app.appendChild(b)}return r};
+// envoi automatique après chaque victoire et quand on quitte le jeu
+let restaure=false;const auto=()=>{const c=get();if(c&&!restaure)envoi(c).catch(()=>{})};
+const end11=end;end=function(win){const a=mode=='a'&&!test;const r=end11.apply(this,arguments);if(win&&a)auto();return r};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)auto()});
 })();
 </script>
 </body></html>
