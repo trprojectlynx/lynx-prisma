@@ -1147,7 +1147,8 @@ if(document.getElementById('tiles'))home();
 // ==== Version et nouveautés ====
 // À chaque mise à jour : ajouter une ligne EN TÊTE de VERS, reporter le numéro dans version.json et changer le nom du cache dans sw.js.
 (()=>{
-const VERS=[['1.0.5','01/01/2027',['Marteau, mélange et +5 coups à gagner dans les coffres et la roue.','Niveaux « Difficile » avec une récompense en plus.','Explosions plus spectaculaires.','La série de victoires offre au maximum 2 explosifs.'],['Win boosters from chests and the wheel.','Hard levels with an extra reward.','Bigger explosions.','Win streak now gives at most 2 boosters.']],
+const VERS=[['1.1.0','01/01/2027',['Nouveau : le Classement en ligne (bouton sur l’accueil).','Tu choisis un pseudo, et tu peux le retirer quand tu veux.'],['New: online leaderboard (button on the home screen).','Pick a nickname and remove it any time.']],
+['1.0.5','01/01/2027',['Marteau, mélange et +5 coups à gagner dans les coffres et la roue.','Niveaux « Difficile » avec une récompense en plus.','Explosions plus spectaculaires.','La série de victoires offre au maximum 2 explosifs.'],['Win boosters from chests and the wheel.','Hard levels with an extra reward.','Bigger explosions.','Win streak now gives at most 2 boosters.']],
 ['1.0.4','01/01/2027',['TNT, fusées et hélices explosent dès qu’un alignement se fait à côté.','Niveaux plus difficiles.','Grand plateau sur ordinateur et tablette.','Forme des plateaux plus lisible et jeu plus fluide.'],['Boosters explode when a match happens next to them.','Harder levels.','Large board on computers and tablets.','Clearer board shapes and smoother play.']],
 ['1.0.3','01/01/2027',['Les logos des gemmes restent toujours visibles.','Les bonus ont un stock qui diminue ; ensuite ils s’achètent avec les pièces.'],['Gem logos now always stay visible.','Boosters have a stock that goes down, then cost coins.']],
 
@@ -1286,6 +1287,44 @@ const start9=start;start=function(m){document.getElementById('hard')?.remove();d
 if(mode=='a'&&!test&&HARD.has(cur)&&document.querySelector('#app>#fr')){document.body.classList.add('dur');const d=document.createElement('div');d.id='hard';d.innerHTML=`🔥 ${T('NIVEAU DIFFICILE','HARD LEVEL')}<small>${T('Gagne : +150 pièces et 1 bonus','Win: +150 coins and 1 booster')}</small>`;document.body.appendChild(d);setTimeout(()=>d.remove(),2100)}return r};
 const end9=end;end=function(win){const prime=win&&mode=='a'&&!test&&cur==lv&&HARD.has(cur);document.getElementById('hard')?.remove();document.body.classList.remove('dur');end9.apply(this,arguments);
 if(prime){const k=['h','m','c'][Math.random()*3|0];coins+=150;inv()[k]++;save();const p=document.createElement('p');p.className='gain';p.textContent=`🔥 ${T('Niveau difficile réussi : +150 pièces et +1','Hard level beaten: +150 coins and +1')} ${BNOM[k]}`;app.querySelector('button')?.before(p)}};
+})();
+</script>
+<script>
+// ---- V10 : classement en ligne (Supabase)
+(()=>{const URL_='https://llrjoljysjuohhgfyreq.supabase.co',KEY='sb_publishable_XlaUxsfVkgr5SuHo5RpJ_A_ma9jjhwH';
+const T=(fr,en)=>typeof LANG!='undefined'&&LANG=='en'?en:fr;
+const load=()=>{try{return JSON.parse(localStorage.lpLB||'null')}catch(e){return null}},keep=v=>{try{v?localStorage.lpLB=JSON.stringify(v):localStorage.removeItem('lpLB')}catch(e){}};
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+async function rpc(fn,body){const a=new AbortController(),to=setTimeout(()=>a.abort(),9000);try{const r=await fetch(URL_+'/rest/v1/rpc/'+fn,{method:'POST',signal:a.signal,headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(r.status);const t=await r.text();return t?JSON.parse(t):null}finally{clearTimeout(to)}}
+const score=()=>{const l=Math.max(1,Math.min(2000,lv|0));return{p_level:l,p_stars:Math.max(0,Math.min(6000,l*3,Object.values(stars).reduce((a,b)=>a+(+b||0),0)))}};
+const send=(me)=>rpc('submit_score',{p_token:me.t,p_pseudo:me.p,...score()});
+const ERR=()=>({bad_name:T('Pseudo refusé : 3 à 16 lettres ou chiffres, sans gros mots.','Name refused: 3 to 16 letters or digits, no bad words.'),name_taken:T('Ce pseudo est déjà pris.','This name is taken.'),busy:T('Trop d’inscriptions pour le moment. Réessaie plus tard.','Too many sign-ups. Try again later.')});
+const st=document.createElement('style');st.textContent=`
+#lbl{list-style:none;margin:10px 0;padding:0}#lbl li{display:flex;gap:10px;align-items:center;padding:9px 12px;margin:5px 0;border-radius:14px;background:#07122ee8;border:1px solid #ffd76a55;font-weight:700}
+#lbl li b{min-width:34px;color:#ffd76a}#lbl li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lbl li small{color:#bcd4ff;white-space:nowrap}
+#lbl li.me{background:#1b5fd1;border-color:#fff}
+#lbp{width:100%;box-sizing:border-box;padding:13px;border-radius:14px;border:2px solid #ffd76a;background:#fff;color:#07122e;font:700 17px system-ui;text-align:center;user-select:text;-webkit-user-select:text}
+.lbn{background:#07122ed9;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.4}
+#ev2{display:grid!important;grid-template-columns:1fr 1fr 1fr!important;gap:6px}#ev2>button{min-width:0;width:100%;margin:0;padding-left:4px;padding-right:4px;font-size:12px;line-height:1.25}`;document.head.appendChild(st);
+let vue=0;
+async function board(msg){clearInterval(timer);id++;test=null;theme(0);const moi=id,n=++vue;let me=load();
+app.innerHTML=`<h1>${T('Classement','Leaderboard')}</h1><p id="lbm" class="lbn" hidden></p><div id="lbj"></div><ol id="lbl"><li><span>${T('Chargement…','Loading…')}</span></li></ol><div id="lbk"></div><button onclick="home()">${T('Retour','Back')}</button>`;
+const note=t=>{const e=document.getElementById('lbm');if(e){e.textContent=t||'';e.hidden=!t}};note(msg);
+const j=document.getElementById('lbj'),k=document.getElementById('lbk');
+if(!me){j.innerHTML=`<p class="lbn">${T('Ton pseudo, ton niveau et tes étoiles seront visibles par tous les joueurs. Choisis un surnom, jamais ton vrai nom. Enfant ? Demande d’abord à un parent.','Your nickname, level and stars will be visible to all players. Use a nickname, never your real name. Under age? Ask a parent first.')}</p><input id="lbp" maxlength="16" autocomplete="off" placeholder="${T('Ton pseudo','Your nickname')}"><button id="lbg">${T('Rejoindre le classement','Join the leaderboard')}</button>`;
+ document.getElementById('lbg').onclick=async function(){const p=document.getElementById('lbp').value.trim();if(p.length<3)return note(ERR().bad_name);this.disabled=true;const m={t:uuid(),p};
+  try{const r=await send(m);if(r=='ok'){keep(m);if(document.getElementById('lbj'))board();return}note(ERR()[r]||T('Envoi impossible.','Could not send.'))}catch(e){note(T('Pas de connexion. Réessaie avec Internet.','No connection. Try again online.'))}this.disabled=false}}
+else{k.innerHTML=`<button id="lbx">${T('Retirer mon nom du classement','Remove me from the leaderboard')}</button>`;
+ document.getElementById('lbx').onclick=async function(){if(!this.dataset.sur){this.dataset.sur=1;this.textContent=T('Toucher encore pour confirmer','Tap again to confirm');return}this.disabled=true;
+  try{await rpc('remove_score',{p_token:me.t});keep(null);if(document.getElementById('lbj'))board(T('Ton nom a été retiré.','Your name was removed.'))}catch(e){this.disabled=false;note(T('Pas de connexion.','No connection.'))}}}
+try{if(me)await send(me);const rows=await rpc('leaderboard',{p_token:me?me.t:null});if(n!=vue||moi!=id)return;const ol=document.getElementById('lbl');if(!ol)return;ol.textContent='';
+ for(const r of rows){const li=document.createElement('li');if(r.moi)li.className='me';const a=document.createElement('b'),b=document.createElement('span'),c=document.createElement('small');a.textContent=r.rang<4?['🥇','🥈','🥉'][r.rang-1]:r.rang;b.textContent=r.pseudo;c.textContent=`${T('Niv.','Lvl')} ${r.level} · ⭐ ${r.stars}`;li.append(a,b,c);ol.appendChild(li)}
+ if(!rows.length)ol.innerHTML=`<li><span>${T('Personne pour l’instant : sois le premier !','Nobody yet: be the first!')}</span></li>`}
+catch(e){if(n!=vue||moi!=id)return;const ol=document.getElementById('lbl');if(ol)ol.innerHTML=`<li><span>${T('Classement indisponible sans connexion.','Leaderboard needs a connection.')}</span></li>`}}
+window.board=board;
+const home10=home;home=function(){const r=home10.apply(this,arguments);const e=document.getElementById('ev2');if(e&&!document.getElementById('lbb')){const b=document.createElement('button');b.id='lbb';b.className=e.querySelector('button')?.className||'';b.textContent='🥇 '+T('Classement','Ranking');b.onclick=()=>board();e.appendChild(b)}return r};
+const end10=end;end=function(win){const a=mode=='a'&&!test;const r=end10.apply(this,arguments);const me=load();if(win&&a&&me)send(me).catch(()=>{});return r};
+if(document.getElementById('tiles'))home();
 })();
 </script>
 </body></html>
