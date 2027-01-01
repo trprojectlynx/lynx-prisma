@@ -447,7 +447,7 @@ function importSave(){sheet(`<p>Colle ton code. Il remplacera la progression act
 function doImport(){try{const o=JSON.parse(decodeURIComponent(escape(atob(document.getElementById('code').value.trim()))));const num=v=>Math.max(0,Math.floor(+v)||0),s=JSON.parse(o.lpStars||'{}'),x=JSON.parse(o.lpX||'{}');if(!num(o.lpLv))throw 0;
 const stars2={};for(const k in s)stars2[num(k)]=Math.min(3,num(s[k]));
 const x2={lives:Math.min(5,num(x.lives)),lt:num(x.lt)||Date.now(),dia:num(x.dia),day:x.day==new Date().toDateString()?x.day:'',b:[0,1,2,3,4].map(i=>Math.min(3,num(x.b?.[i]))),streak:num(x.streak),sym:x.sym?1:0};
-x2.hq=Math.min(156,num(x.hq));x2.bub=Math.max(1,num(x.bub));x2.pals={nyx:1};for(const k of ['nyx','braise','saphir','pepite','ombre'])if(x.pals?.[k])x2.pals[k]=Math.min(3,num(x.pals[k]));x2.pal=x2.pals[x.pal]?x.pal:'nyx';x2.dz=x.dz==new Date().toDateString()?x.dz:'';x2.ds=num(x.ds);x2.tv={};for(const k of ['b','e','q','p'])if(x.tv?.[k])x2.tv[k]=1;
+x2.hq=Math.min(156,num(x.hq));x2.bub=Math.max(1,num(x.bub));x2.pals={nyx:1};for(const k of ['nyx','braise','saphir','pepite','ombre'])if(x.pals?.[k])x2.pals[k]=Math.min(3,num(x.pals[k]));x2.pal=x2.pals[x.pal]?x.pal:'nyx';x2.dz=x.dz==new Date().toDateString()?x.dz:'';x2.ds=num(x.ds);x2.ver=/^[0-9.]{1,12}$/.test(x.ver)?x.ver:'';x2.tv={};for(const k of ['b','e','q','p'])if(x.tv?.[k])x2.tv[k]=1;
 x2.tut=x.tut?1:0;x2.col=Math.min(Date.now(),num(x.col));x2.own=[1,2,3,4,5].filter(i=>x.own?.includes?.(i));x2.fit=x2.own.includes(x.fit)?x.fit:0;if(x.sa){const bits=a=>Array.from({length:20},(_,i)=>a?.[i]?1:0);x2.sa={n:num(x.sa.n),pts:Math.min(99999,num(x.sa.pts)),prem:x.sa.prem?1:0,f:bits(x.sa.f),p:bits(x.sa.p)}}x2.wheel=x.wheel==new Date().toDateString()?x.wheel:'';x2.st={};for(const k of ['wins','boss','cubs','crates','bonus','combos','gems','streak'])x2.st[k]=num(x.st?.[k]);x2.tro={};for(const t of TRO)x2.tro[t[0]]=Math.min(3,num(x.tro?.[t[0]]));x2.seen=[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>x.seen?.[k]?1:0);if(num(x.ev?.w)==weekId())x2.ev={w:weekId(),n:num(x.ev.n),got:Math.min(3,num(x.ev.got))};
 localStorage.lpLv=num(o.lpLv);localStorage.lpBest=num(o.lpBest);localStorage.lpCoins=num(o.lpCoins);localStorage.lpStars=JSON.stringify(stars2);localStorage.lpX=JSON.stringify(x2);if(o.lpLang=='en'||o.lpLang=='fr')localStorage.lpLang=o.lpLang;if(o.lpMine)keep((JSON.parse(o.lpMine)||[]).map(valid).filter(Boolean));location.reload()}catch(e){document.getElementById('st').textContent='Code invalide.'}}
 function wipe(){sheet(`<p>Effacer niveaux, étoiles, pièces et cité ? C’est définitif.</p><button onclick="close_()">Annuler</button><button onclick="try{['lpLv','lpBest','lpStars','lpCoins','lpX'].forEach(k=>localStorage.removeItem(k))}catch(e){};location.reload()">Oui, tout effacer</button>`)}
@@ -1136,5 +1136,40 @@ for(const[k,f]of[['e','flash'],['b','bubbles'],['q','hq'],['p','pals']]){const o
 // le score défile sur l’écran de fin
 const sfx1=sfx;sfx=function(n,k){sfx1(n,k);if(n=='win'||n=='lose'){const p=[...app.querySelectorAll('p')].find(p=>/^\d+ points$/.test(p.textContent.trim()));if(!p)return;const v=parseInt(p.textContent),t0=performance.now();if(!v)return;const step=t=>{const q=Math.max(0,Math.min(1,(t-t0)/900));p.textContent=Math.round(v*(1-(1-q)**3))+' points';if(q<1&&p.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)}};
 if(document.getElementById('tiles'))home();
+})();
+</script><script>
+// ==== Version et nouveautés ====
+// À chaque mise à jour : ajouter une ligne EN TÊTE de VERS, reporter le numéro dans version.json et changer le nom du cache dans sw.js.
+(()=>{
+const VERS=[
+['1.0.1','01/01/2027',['Le numéro de version et les nouveautés s’affichent dans le jeu.','Un message te prévient quand une mise à jour est disponible.'],['Version number and what’s new are now shown in the game.','A message tells you when an update is available.']],
+['1.0','01/01/2027',['Première version en ligne de Lynx Prisma.'],['First online release of Lynx Prisma.']]];
+const [V,D]=VERS[0],T=(f,e)=>LANG=='en'?e:f;
+const css=document.createElement('style');css.textContent=`
+#ver{display:table;margin:1px auto 0;padding:1px 10px;background:#030714aa;border-radius:10px;font-size:11px;line-height:15px;font-weight:600;color:#cfe0ff;cursor:pointer}
+body.hm img.hero{height:13vh}
+#news,#maj{position:fixed;z-index:80}
+#news{inset:0;background:#030714e6;display:flex;align-items:center;justify-content:center;padding:16px}
+#news>div{background:#0d1a4f;border:3px solid #ffd76a;border-radius:22px;padding:16px;max-width:360px;width:100%;max-height:85vh;overflow:auto;text-align:center}
+#news li{text-align:left;margin:6px 0}
+#maj{left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 8px);background:#0d1a4f;border:2px solid #ffd76a;border-radius:16px;padding:8px;text-align:center;font-weight:800}
+#maj button{margin:6px 0 0;padding:7px}`;
+document.head.appendChild(css);
+const block=([v,d,fr,en])=>`<h3>Version ${v} · ${d}</h3><ul>${(LANG=='en'?en:fr).map(l=>`<li>${l}</li>`).join('')}</ul>`;
+function news(all){document.getElementById('news')?.remove();const d=document.createElement('div');d.id='news';d.setAttribute('role','dialog');
+d.innerHTML=`<div><h2>${T('Nouveautés','What’s new')}</h2>${(all?VERS:[VERS[0]]).map(block).join('')}<button>${T('Fermer','Close')}</button></div>`;
+d.querySelector('button').onclick=()=>{d.remove();X.ver=V;save()};document.body.appendChild(d)}
+let late=null;
+const banner=()=>{if(!late||!document.getElementById('tiles')){document.getElementById('maj')?.remove();return}if(document.getElementById('maj'))return;
+const d=document.createElement('div');d.id='maj';d.innerHTML=`${T('Nouvelle version disponible','New version available')} : ${late}<button>${T('Mettre à jour','Update')}</button>`;d.querySelector('button').onclick=()=>location.reload();document.body.appendChild(d)};
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!=(y[i]||0))return(x[i]||0)>(y[i]||0);return false};
+const check=()=>{if(location.protocol!='https:'&&location.hostname!='localhost')return;fetch('version.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():0).then(j=>{if(j&&newer(String(j.v),V)){late=String(j.v).replace(/[^0-9.]/g,'');banner()}}).catch(()=>{})};
+addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+const home2=home;home=function(){home2();if(!document.getElementById('ver')){const b=document.createElement('div');b.id='ver';b.setAttribute('role','button');b.tabIndex=0;b.textContent=`Version ${V} · ${D}`;b.onclick=()=>news(true);app.appendChild(b)}banner()};
+new MutationObserver(banner).observe(app,{childList:true});
+window.VERSION={v:V,d:D,news,check};
+// les joueurs déjà présents voient les nouveautés une fois ; les nouveaux non
+if(X.ver!==V){if(X.ver||+localStorage.lpLv>1||Object.keys(X.tv||{}).length)news(false);else{X.ver=V;save()}}
+if(document.getElementById('tiles'))home();check();
 })();
 </script></body></html>
